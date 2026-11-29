@@ -55,3 +55,10 @@ The revised workflow builds through `ios/App/App.xcworkspace` after CocoaPods in
 ## Xcode 27 deployment target fix
 
 This workflow passes `IPHONEOS_DEPLOYMENT_TARGET=15.0` to `xcodebuild`. The build log showed that the generated Capacitor app and CocoaPods targets were set to iOS 14.0, while the installed Xcode 27.2 SDK only accepts deployment targets from iOS 15.0 upward. The command-line override applies the iOS 15.0 minimum across the app and pod targets for this build.
+
+
+## iOS 27 launch-crash compatibility fix
+
+This project uses Capacitor 7.4.3, whose generated iOS app uses the older UIKit app lifecycle. Xcode 27's iOS 27 SDK requires the UIScene lifecycle and can terminate an app built without it immediately at launch. To avoid that incompatible SDK/template combination, this workflow intentionally pins Codemagic to Xcode 26.2. The app can still be installed on an iPhone running iOS 27.2.1; the SDK used to build the app does not need to match the iOS version installed on the phone.
+
+Do not change `xcode: 26.2` back to `latest` unless the project is upgraded to a Capacitor release and native iOS project that adopt UIScene.

@@ -6,7 +6,7 @@ workflows:
 
     environment:
       node: 22
-      xcode: latest
+      xcode: 26.2
       cocoapods: default
       vars:
         BUNDLE_ID: com.videofinder.youtube
