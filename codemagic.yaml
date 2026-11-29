@@ -10,7 +10,7 @@ workflows:
       cocoapods: default
       vars:
         BUNDLE_ID: com.videofinder.youtube
-        XCODE_PROJECT: ios/App/App.xcodeproj
+        XCODE_WORKSPACE: ios/App/App.xcworkspace
         XCODE_SCHEME: App
 
     scripts:
@@ -38,7 +38,7 @@ workflows:
         script: |
           set -e
           xcodebuild \
-            -project "$XCODE_PROJECT" \
+            -workspace "$XCODE_WORKSPACE" \
             -scheme "$XCODE_SCHEME" \
             -configuration Release \
             -sdk iphoneos \

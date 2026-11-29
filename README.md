@@ -45,3 +45,8 @@ For this native app, restrict the key to **YouTube Data API v3** at the API rest
 ## If the Codemagic build fails
 
 Check the build log at the first failing step. The workflow creates `ios/App/App.xcodeproj` during the build if it is missing, then runs `npx cap sync ios`, CocoaPods, and Xcode. Do not move `codemagic.yaml` out of the repository root.
+
+
+## Build configuration update
+
+The revised workflow builds through `ios/App/App.xcworkspace` after CocoaPods installation, rather than invoking the `.xcodeproj` directly. This ensures Xcode builds the CocoaPods-integrated workspace. If the next build still fails, expand **Build unsigned iPhone app**, click **load the full log**, and share the first actual `error:` lines (not only the final exit code).
