@@ -1,0 +1,17 @@
+{
+  "name": "videofinder",
+  "version": "1.0.0",
+  "private": true,
+  "description": "VideoFinder YouTube search app packaged with Capacitor for iOS.",
+  "scripts": {
+    "cap:add:ios": "cap add ios",
+    "cap:sync:ios": "cap sync ios"
+  },
+  "dependencies": {
+    "@capacitor/core": "^7.4.3",
+    "@capacitor/ios": "^7.4.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.4.3"
+  }
+}

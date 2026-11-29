@@ -1,41 +1,47 @@
-# VideoFinder — YouTube Search PWA
+# VideoFinder — Codemagic iOS project
 
-A responsive, installable Progressive Web App that searches the **real YouTube catalog** using the official YouTube Data API v3 and plays selected videos using YouTube's embedded player.
+This repository is prepared to build **VideoFinder** as an iOS app using Capacitor and Codemagic's cloud macOS runner.
 
-## Important: API key required
+## Included
 
-YouTube's official search API requires a Google Cloud API key. This project does not include one.
+- `www/` — the VideoFinder web app bundled into the iOS app
+- `package.json` — Capacitor dependencies
+- `capacitor.config.json` — native app identity and web asset location
+- `codemagic.yaml` — Codemagic workflow that generates the native iOS project, builds it on a Mac runner, and packages an **unsigned IPA** for Sideloadly
 
-1. Open https://console.cloud.google.com/
-2. Create or select a Google Cloud project.
-3. Enable **YouTube Data API v3**.
-4. Create an API key under APIs & Services → Credentials.
-5. For a public deployment, restrict the key to your website's HTTP referrers and restrict its API access to YouTube Data API v3.
-6. Open VideoFinder → Settings and paste the key.
+## Upload to GitHub
 
-The key is saved in this browser's local storage. Anyone who can inspect the browser on that device can access it. For a public app with multiple users, use a small server-side proxy to keep the API key private.
+Upload the *contents* of this folder to the root of your existing repository:
 
-## Run locally
+`forgefyx-boop/YouTube-Cache`
 
-Service workers require localhost or HTTPS. From this folder run:
+The file `codemagic.yaml` must be in the repository root (not inside a subfolder). Commit and push the files.
 
-```bash
-python -m http.server 8000
-```
+Then in Codemagic:
+1. Open the `YouTube-Cache` application.
+2. Go to the `codemagic.yaml` tab and click **Check for configuration files**.
+3. Select the `videofinder-ios` workflow.
+4. Start a build.
+5. When it succeeds, open the build's **Artifacts** section and download `VideoFinder.ipa`.
 
-Then visit http://localhost:8000
+## Sideloadly
 
-## Deploy
+The workflow intentionally produces an **unsigned** IPA. This is intended to be imported into Sideloadly on Windows, where Sideloadly applies signing using your Apple ID. The IPA is not ready for App Store submission or direct installation without signing.
 
-Upload the contents of this folder to any static HTTPS host (for example GitHub Pages, Netlify, or Cloudflare Pages). Open the HTTPS URL on iPhone Safari, tap Share → Add to Home Screen.
+## YouTube API key
 
-## Features
+The app uses the YouTube Data API key supplied during this conversation, embedded in `www/app.js`. A key embedded in a client app can be extracted by anyone who gets the app. Since it was shared in chat, the safest practice is to rotate it in Google Cloud before distributing the app, then update the fallback key in `www/app.js`.
 
-- Real YouTube video search (relevance, newest, most viewed, top rated)
-- Duration filter
-- In-app YouTube playback and link to open on YouTube
-- Saved videos stored locally
-- Responsive dark interface
-- Installable PWA shell with offline caching of the app interface
+For this native app, restrict the key to **YouTube Data API v3** at the API restriction level. An HTTP-referrer restriction intended for a normal website may block API calls from the iOS WebView. For stronger protection, put YouTube API calls behind a server-side proxy rather than embedding the key in the app.
 
-Search itself requires an internet connection and a valid API key. Video playback requires internet access. YouTube API quotas and YouTube's terms/policies apply.
+## Notes
+
+- This is a Capacitor WebView wrapper around the VideoFinder interface; it does not turn YouTube into a native video catalog.
+- Searching requires internet access, a valid API key, and available YouTube Data API quota.
+- Playback uses YouTube's embedded player and remains subject to YouTube's availability, policies, and playback restrictions.
+- The app identifier is `com.videofinder.youtube`.
+- The Codemagic workflow uses a macOS runner and does not require App Store Connect credentials because it creates an unsigned IPA for Sideloadly.
+
+## If the Codemagic build fails
+
+Check the build log at the first failing step. The workflow creates `ios/App/App.xcodeproj` during the build if it is missing, then runs `npx cap sync ios`, CocoaPods, and Xcode. Do not move `codemagic.yaml` out of the repository root.
