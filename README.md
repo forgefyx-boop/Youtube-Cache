@@ -1,64 +1,46 @@
-# VideoFinder — Codemagic iOS project
+# Video Finder — Codemagic iOS project
 
-This repository is prepared to build **VideoFinder** as an iOS app using Capacitor and Codemagic's cloud macOS runner.
+This project packages the Video Finder YouTube search interface as an iOS app using Capacitor.
 
-## Included
+## What the app does
 
-- `www/` — the VideoFinder web app bundled into the iOS app
-- `package.json` — Capacitor dependencies
-- `capacitor.config.json` — native app identity and web asset location
-- `codemagic.yaml` — Codemagic workflow that generates the native iOS project, builds it on a Mac runner, and packages an **unsigned IPA** for Sideloadly
+- Search YouTube with the Data API v3.
+- Play online in the embedded privacy-enhanced YouTube player.
+- Each result has **Play**, **Cache**, and **Download** buttons.
+- **Cache** uses the embedded `yt-dlp` runtime and keeps the file inside the app `Cache` folder for offline playback.
+- **Download** uses the same engine and saves into the app `Downloads` folder, then shows **Saved** in the UI. On iOS these files are visible through Files under the app’s On My iPhone storage.
+- Default media format is `bestvideo*+bestaudio/best`.
+- Progress bars, per-task cancel, library screen, resume positions, and broken-file marking are included.
 
-## Upload to GitHub
+## Important build note
 
-Upload the *contents* of this folder to the root of your existing repository:
+The iOS target embeds Python and `yt-dlp` in-process. The Codemagic workflow runs:
 
-`forgefyx-boop/YouTube-Cache`
+```bash
+npm install
+npx cap add ios   # only if ios/ is absent
+npx cap sync ios
+npm run prepare:ios
+cd ios/App && pod install
+xcodebuild ... CODE_SIGNING_ALLOWED=NO
+```
 
-The file `codemagic.yaml` must be in the repository root (not inside a subfolder). Commit and push the files.
+`npm run prepare:ios` downloads the Python iOS support runtime, installs `yt-dlp` into it, and adds the runtime folder reference to the generated Xcode project. The first build can take longer because of that runtime.
 
-Then in Codemagic:
-1. Open the `YouTube-Cache` application.
-2. Go to the `codemagic.yaml` tab and click **Check for configuration files**.
-3. Select the `videofinder-ios` workflow.
-4. Start a build.
-5. When it succeeds, open the build's **Artifacts** section and download `VideoFinder.ipa`.
+## Build an unsigned IPA with Codemagic
 
-## Sideloadly
+1. Replace the contents of the GitHub repository with this project, including `codemagic.yaml`.
+2. Commit and push to the configured branch.
+3. Start the `VideoFinder iOS (unsigned IPA for Sideloadly)` workflow in Codemagic.
+4. Download `VideoFinder.ipa` from the successful build artifacts.
+5. Sign/install the IPA with Sideloadly.
 
-The workflow intentionally produces an **unsigned** IPA. This is intended to be imported into Sideloadly on Windows, where Sideloadly applies signing using your Apple ID. The IPA is not ready for App Store submission or direct installation without signing.
+The workflow pins Xcode 26.2 and sets the deployment target to iOS 15.0. This does not prevent installation on a newer iOS release.
 
-## YouTube API key
+## YouTube API
 
-The app uses the YouTube Data API key supplied during this conversation, embedded in `www/app.js`. A key embedded in a client app can be extracted by anyone who gets the app. Since it was shared in chat, the safest practice is to rotate it in Google Cloud before distributing the app, then update the fallback key in `www/app.js`.
+The app uses the configured YouTube Data API v3 key in `www/app.js`. A key embedded in a client app can be extracted; restrict it to YouTube Data API v3 and monitor quota usage. Do not commit a private or unrestricted key to a public repository.
 
-For this native app, restrict the key to **YouTube Data API v3** at the API restriction level. An HTTP-referrer restriction intended for a normal website may block API calls from the iOS WebView. For stronger protection, put YouTube API calls behind a server-side proxy rather than embedding the key in the app.
+## Offline playback and resume
 
-## Notes
-
-- This is a Capacitor WebView wrapper around the VideoFinder interface; it does not turn YouTube into a native video catalog.
-- Searching requires internet access, a valid API key, and available YouTube Data API quota.
-- Playback uses YouTube's embedded player and remains subject to YouTube's availability, policies, and playback restrictions.
-- The app identifier is `com.videofinder.youtube`.
-- The Codemagic workflow uses a macOS runner and does not require App Store Connect credentials because it creates an unsigned IPA for Sideloadly.
-
-## If the Codemagic build fails
-
-Check the build log at the first failing step. The workflow creates `ios/App/App.xcodeproj` during the build if it is missing, then runs `npx cap sync ios`, CocoaPods, and Xcode. Do not move `codemagic.yaml` out of the repository root.
-
-
-## Build configuration update
-
-The revised workflow builds through `ios/App/App.xcworkspace` after CocoaPods installation, rather than invoking the `.xcodeproj` directly. This ensures Xcode builds the CocoaPods-integrated workspace. If the next build still fails, expand **Build unsigned iPhone app**, click **load the full log**, and share the first actual `error:` lines (not only the final exit code).
-
-
-## Xcode 27 deployment target fix
-
-This workflow passes `IPHONEOS_DEPLOYMENT_TARGET=15.0` to `xcodebuild`. The build log showed that the generated Capacitor app and CocoaPods targets were set to iOS 14.0, while the installed Xcode 27.2 SDK only accepts deployment targets from iOS 15.0 upward. The command-line override applies the iOS 15.0 minimum across the app and pod targets for this build.
-
-
-## iOS 27 launch-crash compatibility fix
-
-This project uses Capacitor 7.4.3, whose generated iOS app uses the older UIKit app lifecycle. Xcode 27's iOS 27 SDK requires the UIScene lifecycle and can terminate an app built without it immediately at launch. To avoid that incompatible SDK/template combination, this workflow intentionally pins Codemagic to Xcode 26.2. The app can still be installed on an iPhone running iOS 27.2.1; the SDK used to build the app does not need to match the iOS version installed on the phone.
-
-Do not change `xcode: 26.2` back to `latest` unless the project is upgraded to a Capacitor release and native iOS project that adopt UIScene.
+Cached/downloaded files are stored as normal files with sidecar metadata in `Documents/Library`. Resume points are stored on-device in localStorage. Files that fail to produce usable output are marked **Broken** and are not offered for playback again until deleted.

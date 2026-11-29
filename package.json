@@ -1,15 +1,17 @@
 {
   "name": "videofinder",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
-  "description": "VideoFinder YouTube search app packaged with Capacitor for iOS.",
+  "description": "VideoFinder YouTube search/cache/download app packaged with Capacitor for iOS.",
   "scripts": {
     "cap:add:ios": "cap add ios",
-    "cap:sync:ios": "cap sync ios"
+    "cap:sync:ios": "cap sync ios",
+    "prepare:ios": "bash scripts/prepare_ytdlp_ios.sh && ruby scripts/add_python_to_xcode.rb"
   },
   "dependencies": {
     "@capacitor/core": "^7.4.3",
-    "@capacitor/ios": "^7.4.3"
+    "@capacitor/ios": "^7.4.3",
+    "yt-dlp-capacitor": "file:./yt-dlp-capacitor"
   },
   "devDependencies": {
     "@capacitor/cli": "^7.4.3"

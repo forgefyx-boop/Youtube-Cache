@@ -1,7 +1,7 @@
 workflows:
   videofinder-ios:
     name: VideoFinder iOS (unsigned IPA for Sideloadly)
-    max_build_duration: 60
+    max_build_duration: 120
     instance_type: mac_mini_m2
 
     environment:
@@ -27,6 +27,12 @@ workflows:
       - name: Copy web app into the iOS project and sync plugins
         script: |
           npx cap sync ios
+
+      - name: Prepare embedded yt-dlp runtime and add it to the Xcode project
+        script: |
+          set -e
+          gem install xcodeproj --user-install >/dev/null 2>&1 || gem install xcodeproj >/dev/null 2>&1 || true
+          npm run prepare:ios
 
       - name: Install CocoaPods dependencies
         script: |

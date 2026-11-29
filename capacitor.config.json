@@ -3,7 +3,8 @@
   "appName": "VideoFinder",
   "webDir": "www",
   "ios": {
-    "contentInset": "automatic",
-    "backgroundColor": "#0b1020"
+    "contentInset": "never",
+    "backgroundColor": "#111827",
+    "allowsInlineMediaPlayback": true
   }
 }
