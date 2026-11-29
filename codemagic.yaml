@@ -14,6 +14,11 @@ workflows:
         XCODE_SCHEME: App
 
     scripts:
+      - name: Prepare embedded Python and yt-dlp BEFORE packaging the local plugin
+        script: |
+          set -e
+          npm run prepare:python
+
       - name: Install Node dependencies
         script: |
           npm install
@@ -28,11 +33,11 @@ workflows:
         script: |
           npx cap sync ios
 
-      - name: Prepare embedded yt-dlp runtime and add it to the Xcode project
+      - name: Add Python runtime processing to the Xcode project
         script: |
           set -e
-          gem install xcodeproj --user-install >/dev/null 2>&1 || gem install xcodeproj >/dev/null 2>&1 || true
-          npm run prepare:ios
+          gem install xcodeproj --user-install >/dev/null 2>&1 || gem install xcodeproj >/dev/null 2>&1
+          npm run link:python
 
       - name: Install CocoaPods dependencies
         script: |

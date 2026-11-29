@@ -19,6 +19,7 @@ public class YtDlpPlugin: CAPPlugin {
     private var tasks: [String: YTTask] = [:]
     private var startedPython = false
     private var lastEventByTask: [String: [String: Any]] = [:]
+    private let eventLock = NSLock()
 
     private var documents: URL { FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first! }
     private var cacheDir: URL { documents.appendingPathComponent("Cache", isDirectory: true) }
@@ -33,15 +34,12 @@ public class YtDlpPlugin: CAPPlugin {
         queue.async {
             do {
                 if !YTPythonRunner.isStarted() {
-                    let runtime = self.pythonRuntimeURL()
-                    guard let runtime else {
-                        call.resolve(["ready": false, "error": "Python runtime not found. Run scripts/prepare_ytdlp_ios.sh."])
+                    guard let paths = self.pythonRuntimePaths() else {
+                        call.resolve(["ready": false, "error": "Python resources are missing from the app bundle. Rebuild the iOS app."])
                         return
                     }
-                    let home = runtime.appendingPathComponent("Python.framework", isDirectory: true)
-                    let resources = runtime.appendingPathComponent("python-resources", isDirectory: true)
                     var err: NSError?
-                    let ok = YTPythonRunner.start(withPythonHome: home.path, resourcePath: resources.path, error: &err)
+                    let ok = YTPythonRunner.start(withPythonHome: paths.pythonHome.path, resourcePath: paths.app.path, error: &err)
                     if !ok {
                         call.resolve(["ready": false, "error": err?.localizedDescription ?? "failed to start python"])
                         return
@@ -56,13 +54,14 @@ public class YtDlpPlugin: CAPPlugin {
         guard let id = call.getString("id"), let title = call.getString("title"), let url = call.getString("url"), let mode = call.getString("mode") else {
             call.reject("missing id/title/url/mode"); return
         }
-        let format = call.getString("format") ?? "bestvideo*+bestaudio/best"
+        let format = call.getString("format") ?? "best[ext=mp4]"
         let taskId = UUID().uuidString
         let dir = mode == "download" ? downloadsDir : cacheDir
         let task = YTTask(id: taskId, videoId: id, title: title, url: url, mode: mode, dir: dir,
-                          progressPath: NSTemporaryDirectory().appending("ytdlp-\(taskId).jsonl"),
-                          cancelPath: NSTemporaryDirectory().appending("ytdlp-\(taskId).cancel"),
+                          progressPath: URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("ytdlp-\(taskId).jsonl"),
+                          cancelPath: URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("ytdlp-\(taskId).cancel"),
                           startedAt: Date())
+        try? FileManager.default.removeItem(at: task.cancelPath)
         tasks[taskId] = task
         call.resolve(["taskId": taskId])
         queue.async { self.run(task, format: format) }
@@ -130,7 +129,15 @@ public class YtDlpPlugin: CAPPlugin {
 
         let outTemplate = task.dir.appendingPathComponent("%(title)s [%(id)s].%(ext)s").path
         let before = Set((try? FileManager.default.contentsOfDirectory(atPath: task.dir.path)) ?? [])
+        let stopPolling = DispatchSemaphore(value: 0)
+        DispatchQueue.global(qos: .utility).async {
+            while stopPolling.wait(timeout: .now() + 0.4) == .timedOut {
+                self.emitLatestProgress(for: task)
+            }
+        }
         let rc = YTPythonRunner.runYtDlp(with: task.url, outTemplate: outTemplate, progressPath: task.progressPath.path, cancelPath: task.cancelPath.path, format: format)
+        stopPolling.signal()
+        emitLatestProgress(for: task)
         let after = (try? FileManager.default.contentsOfDirectory(atPath: task.dir.path)) ?? []
         let newFiles = after.filter { !before.contains($0) }.map { task.dir.appendingPathComponent($0) }
         let cancelled = FileManager.default.fileExists(atPath: task.cancelPath.path)
@@ -141,7 +148,7 @@ public class YtDlpPlugin: CAPPlugin {
         } else {
             var file = newestUsableFile(newFiles, startedAt: task.startedAt)
             var finalRC = rc
-            let fallback = "best[ext=mp4]/best"
+            let fallback = "best[ext=mp4]"
             if file == nil && !format.contains("[ext=mp4]") {
                 emit(["taskId": task.id, "videoId": task.videoId, "mode": task.mode, "state": "running", "percent": 0, "label": "Retrying iOS-playable stream"])
                 finalRC = YTPythonRunner.runYtDlp(with: task.url, outTemplate: outTemplate, progressPath: task.progressPath.path, cancelPath: task.cancelPath.path, format: fallback)
@@ -171,29 +178,57 @@ public class YtDlpPlugin: CAPPlugin {
     }
 
     private func preparePythonBlocking() {
-        guard let runtime = pythonRuntimeURL() else { return }
-        let home = runtime.appendingPathComponent("Python.framework", isDirectory: true)
-        let resources = runtime.appendingPathComponent("python-resources", isDirectory: true)
+        guard let paths = pythonRuntimePaths() else { return }
         var err: NSError?
-        startedPython = YTPythonRunner.start(withPythonHome: home.path, resourcePath: resources.path, error: &err)
+        startedPython = YTPythonRunner.start(withPythonHome: paths.pythonHome.path, resourcePath: paths.app.path, error: &err)
     }
 
-    private func pythonRuntimeURL() -> URL? {
-        let candidates = [
-            Bundle.main.url(forResource: "PythonRuntime", withExtension: nil, subdirectory: nil),
-            documents.appendingPathComponent("PythonRuntime", isDirectory: true),
-            URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("PythonRuntime", isDirectory: true)
-        ].compactMap { $0 }
-        return candidates.first { FileManager.default.fileExists(atPath: $0.appendingPathComponent("Python.framework").path) && FileManager.default.fileExists(atPath: $0.appendingPathComponent("python-resources").path) }
+    private func pythonRuntimePaths() -> (pythonHome: URL, app: URL)? {
+        guard let bundleResources = Bundle.main.resourceURL else { return nil }
+        let pythonHome = bundleResources.appendingPathComponent("python", isDirectory: true)
+        let app = bundleResources.appendingPathComponent("app", isDirectory: true)
+        let standardLibrary = pythonHome.appendingPathComponent("lib/python3.11", isDirectory: true)
+        let ytDlpPackage = app.appendingPathComponent("yt_dlp", isDirectory: true)
+        guard FileManager.default.fileExists(atPath: standardLibrary.path),
+              FileManager.default.fileExists(atPath: ytDlpPackage.path) else { return nil }
+        return (pythonHome, app)
+    }
+
+    private func emitLatestProgress(for task: YTTask) {
+        guard let data = try? Data(contentsOf: task.progressPath),
+              let text = String(data: data, encoding: .utf8) else { return }
+        let lastLine = text.split(whereSeparator: \.isNewline).last.map(String.init)
+        guard let lastLine,
+              let lineData = lastLine.data(using: .utf8),
+              let progress = try? JSONSerialization.jsonObject(with: lineData) as? [String: Any] else { return }
+
+        var payload: [String: Any] = [
+            "taskId": task.id,
+            "videoId": task.videoId,
+            "mode": task.mode,
+            "state": "running"
+        ]
+        if let percent = progress["percent"] { payload["percent"] = percent }
+        if let label = progress["label"] { payload["label"] = label }
+        if let speed = progress["speed"] { payload["speed"] = speed }
+        if let eta = progress["eta"] { payload["eta"] = eta }
+        if let filename = progress["filename"] { payload["filename"] = filename }
+        emit(payload)
     }
 
     private func newestUsableFile(_ files: [URL], startedAt: Date) -> URL? {
-        files.filter { url in
+        let playableExtensions: Set<String> = ["mp4", "m4v", "mov"]
+        return files.filter { url in
+            guard playableExtensions.contains(url.pathExtension.lowercased()) else { return false }
             let values = try? url.resourceValues(forKeys: [.creationDateKey, .fileSizeKey])
             guard let size = values?.fileSize, size > 0 else { return false }
             if let created = values?.creationDate { return created >= startedAt.addingTimeInterval(-5) }
             return true
-        }.sorted { (try? $0.resourceValues(forKeys: [.creationDateKey]).creationDate) ?? .distantPast > (try? $1.resourceValues(forKeys: [.creationDateKey]).creationDate) ?? .distantPast }.first
+        }.sorted { lhs, rhs in
+            let leftDate = (try? lhs.resourceValues(forKeys: [.creationDateKey]).creationDate) ?? .distantPast
+            let rightDate = (try? rhs.resourceValues(forKeys: [.creationDateKey]).creationDate) ?? .distantPast
+            return leftDate > rightDate
+        }.first
     }
 
     private func saveMeta(_ item: [String: Any]) {
@@ -209,12 +244,18 @@ public class YtDlpPlugin: CAPPlugin {
 
     private func emit(_ payload: [String: Any]) {
         guard let taskId = payload["taskId"] as? String else { return }
-        if let last = lastEventByTask[taskId], NSDictionary(dictionary: last).isEqual(to: payload) { return }
-        lastEventByTask[taskId] = payload
-        notifyListeners("progress", data: payload)
-        if let state = payload["state"] as? String, ["done", "error", "cancelled"].contains(state) {
-            notifyListeners("completed", data: payload)
-            lastEventByTask[taskId] = nil
+        let isFinal: Bool
+        eventLock.lock()
+        if let last = lastEventByTask[taskId], NSDictionary(dictionary: last).isEqual(to: payload) {
+            eventLock.unlock()
+            return
         }
+        lastEventByTask[taskId] = payload
+        isFinal = (payload["state"] as? String).map { ["done", "error", "cancelled"].contains($0) } ?? false
+        if isFinal { lastEventByTask[taskId] = nil }
+        eventLock.unlock()
+
+        notifyListeners("progress", data: payload)
+        if isFinal { notifyListeners("completed", data: payload) }
     }
 }

@@ -9,23 +9,24 @@ This project packages the Video Finder YouTube search interface as an iOS app us
 - Each result has **Play**, **Cache**, and **Download** buttons.
 - **Cache** uses the embedded `yt-dlp` runtime and keeps the file inside the app `Cache` folder for offline playback.
 - **Download** uses the same engine and saves into the app `Downloads` folder, then shows **Saved** in the UI. On iOS these files are visible through Files under the app’s On My iPhone storage.
-- Default media format is `bestvideo*+bestaudio/best`.
+- Default media format is `best[ext=mp4]` so iOS does not need an external FFmpeg executable.
 - Progress bars, per-task cancel, library screen, resume positions, and broken-file marking are included.
 
 ## Important build note
 
-The iOS target embeds Python and `yt-dlp` in-process. The Codemagic workflow runs:
+The iOS target embeds Python and `yt-dlp` in-process. Python is supplied as an iOS `Python.xcframework`; the build also installs the pure-Python `yt-dlp` package and its CA bundle. The runtime is prepared before Capacitor runs CocoaPods, and the Xcode build phase processes Python into the app bundle. The Codemagic workflow runs:
 
 ```bash
+npm run prepare:python
 npm install
 npx cap add ios   # only if ios/ is absent
 npx cap sync ios
-npm run prepare:ios
+npm run link:python
 cd ios/App && pod install
 xcodebuild ... CODE_SIGNING_ALLOWED=NO
 ```
 
-`npm run prepare:ios` downloads the Python iOS support runtime, installs `yt-dlp` into it, and adds the runtime folder reference to the generated Xcode project. The first build can take longer because of that runtime.
+`npm run prepare:python` downloads the Python iOS XCFramework and installs `yt-dlp` plus `certifi` into the app package folder. `npm run link:python` adds a build phase that prepares the Python files inside the app bundle. The first build can take longer because the Python runtime must be downloaded and processed.
 
 ## Build an unsigned IPA with Codemagic
 
@@ -44,3 +45,8 @@ The app uses the configured YouTube Data API v3 key in `www/app.js`. A key embed
 ## Offline playback and resume
 
 Cached/downloaded files are stored as normal files with sidecar metadata in `Documents/Library`. Resume points are stored on-device in localStorage. Files that fail to produce usable output are marked **Broken** and are not offered for playback again until deleted.
+
+
+## iOS media format note
+
+The current iOS downloader asks yt-dlp for a single MP4 stream (`best[ext=mp4]`). This avoids requiring an external FFmpeg executable to join separate video and audio streams. It may not provide the highest available YouTube resolution when the highest-quality video is split into separate streams.

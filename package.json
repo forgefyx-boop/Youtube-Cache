@@ -6,7 +6,9 @@
   "scripts": {
     "cap:add:ios": "cap add ios",
     "cap:sync:ios": "cap sync ios",
-    "prepare:ios": "bash scripts/prepare_ytdlp_ios.sh && ruby scripts/add_python_to_xcode.rb"
+    "prepare:ios": "npm run prepare:python && npm run link:python",
+    "prepare:python": "bash scripts/prepare_ytdlp_ios.sh",
+    "link:python": "ruby scripts/add_python_to_xcode.rb"
   },
   "dependencies": {
     "@capacitor/core": "^7.4.3",

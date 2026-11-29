@@ -2,7 +2,7 @@ const $ = (id) => document.getElementById(id);
 const API = "https://www.googleapis.com/youtube/v3/search";
 const KEY_STORE = "videofinder_api_key";
 const DEFAULT_API_KEY = "AIzaSyB7RZNvWiyDBlU_j9QvX9iBwHiUielMCNg";
-const DEFAULT_FORMAT = "bestvideo*+bestaudio/best";
+const DEFAULT_FORMAT = "best[ext=mp4]";
 const POSITIONS_KEY = "videofinder_positions_v1";
 const BROKEN_KEY = "videofinder_broken_v1";
 const LIBRARY_KEY = "videofinder_library_cache_v1";
@@ -11,7 +11,7 @@ let lastQuery = "";
 let currentItems = [];
 let libraryItems = [];
 const jobs = new Map();
-const Native = window.Capacitor && window.Capacitor.registerPlugin ? Capacitor.registerPlugin("YtDlpPlugin") : null;
+const Native = window.Capacitor?.Plugins?.YtDlpPlugin || (window.Capacitor?.registerPlugin ? window.Capacitor.registerPlugin("YtDlpPlugin") : null);
 
 function getKey(){ return localStorage.getItem(KEY_STORE) || DEFAULT_API_KEY; }
 function escapeHtml(s=""){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}

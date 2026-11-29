@@ -1,13 +1,17 @@
 {
   "name": "yt-dlp-capacitor",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Native yt-dlp cache/download plugin for Capacitor iOS",
   "main": "dist/plugin.cjs.js",
   "module": "dist/esm/index.js",
   "types": "dist/esm/index.d.ts",
   "files": [
     "dist/",
-    "ios/"
+    "ios/",
+    "app/",
+    "Python.xcframework/",
+    "YtDlpCapacitor.podspec",
+    "LICENSE"
   ],
   "capacitor": {
     "ios": {
