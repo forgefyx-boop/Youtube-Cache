@@ -50,3 +50,8 @@ Check the build log at the first failing step. The workflow creates `ios/App/App
 ## Build configuration update
 
 The revised workflow builds through `ios/App/App.xcworkspace` after CocoaPods installation, rather than invoking the `.xcodeproj` directly. This ensures Xcode builds the CocoaPods-integrated workspace. If the next build still fails, expand **Build unsigned iPhone app**, click **load the full log**, and share the first actual `error:` lines (not only the final exit code).
+
+
+## Xcode 27 deployment target fix
+
+This workflow passes `IPHONEOS_DEPLOYMENT_TARGET=15.0` to `xcodebuild`. The build log showed that the generated Capacitor app and CocoaPods targets were set to iOS 14.0, while the installed Xcode 27.2 SDK only accepts deployment targets from iOS 15.0 upward. The command-line override applies the iOS 15.0 minimum across the app and pod targets for this build.
