@@ -1,0 +1,17 @@
+{
+  "name": "VideoFinder \u2014 YouTube Search",
+  "short_name": "VideoFinder",
+  "description": "Search and watch real YouTube videos.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0b1020",
+  "theme_color": "#111827",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

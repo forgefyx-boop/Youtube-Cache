@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111827">
+  <meta name="description" content="Search and watch real YouTube videos.">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <title>VideoFinder — YouTube Search</title>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#" aria-label="VideoFinder home"><span class="playmark">▶</span> VideoFinder</a>
+    <div class="header-actions">
+      <button id="favoritesTab" class="ghost" type="button">♡ Saved</button>
+      <button id="settingsBtn" class="ghost" type="button">⚙ Settings</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <p class="eyebrow">POWERED BY YOUTUBE</p>
+      <h1>Find your next video.</h1>
+      <p class="subhead">Search YouTube and watch real videos, right here.</p>
+      <form id="searchForm" class="searchbar">
+        <label class="sr-only" for="query">Search YouTube</label>
+        <input id="query" type="search" placeholder="Search videos, topics, creators…" autocomplete="off" required>
+        <button type="submit" aria-label="Search">Search <span>⌕</span></button>
+      </form>
+      <div class="quick-row">
+        <span>Try:</span>
+        <button class="chip" data-query="beginner home workout">Home workouts</button>
+        <button class="chip" data-query="learn photography">Photography</button>
+        <button class="chip" data-query="easy pasta recipes">Recipes</button>
+      </div>
+    </section>
+
+    <section id="playerSection" class="player-section hidden" aria-live="polite">
+      <div class="player-wrap"><iframe id="player" title="YouTube video player"
+        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+        referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div>
+      <div class="now-playing">
+        <div><p class="eyebrow">NOW PLAYING</p><h2 id="playingTitle"></h2><p id="playingChannel" class="muted"></p></div>
+        <a id="openYoutube" class="text-link" target="_blank" rel="noopener">Open on YouTube ↗</a>
+      </div>
+    </section>
+
+    <section class="results-section">
+      <div class="results-heading">
+        <div><p class="eyebrow" id="resultEyebrow">DISCOVER</p><h2 id="resultsTitle">Popular searches start here</h2></div>
+        <div class="filters">
+          <select id="sort" aria-label="Sort results">
+            <option value="relevance">Relevance</option><option value="date">Newest</option><option value="viewCount">Most viewed</option><option value="rating">Top rated</option>
+          </select>
+          <select id="duration" aria-label="Video duration">
+            <option value="any">Any length</option><option value="short">Under 4 min</option><option value="medium">4–20 min</option><option value="long">Over 20 min</option>
+          </select>
+        </div>
+      </div>
+      <div id="status" class="status">Enter a search above to find real YouTube videos.</div>
+      <div id="results" class="video-grid"></div>
+      <button id="loadMore" class="load-more hidden" type="button">Load more videos</button>
+    </section>
+  </main>
+
+  <dialog id="settingsDialog">
+    <form method="dialog" class="dialog-head"><div><p class="eyebrow">SETUP</p><h2>YouTube connection</h2></div><button class="close" aria-label="Close">✕</button></form>
+    <div class="dialog-body">
+      <p>To search YouTube directly, add a free YouTube Data API v3 key. Your searches then return real YouTube videos and open them in the built-in player.</p>
+      <label for="apiKey">YouTube Data API key</label>
+      <input id="apiKey" type="password" placeholder="Paste your API key" autocomplete="off">
+      <p class="hint">Get a key in Google Cloud Console: enable <b>YouTube Data API v3</b>, create an API key, and restrict it to your deployed website when possible.</p>
+      <div class="dialog-actions"><button id="saveKey" class="primary" type="button">Save key</button><button id="clearKey" class="ghost" type="button">Clear key</button></div>
+      <p id="keyStatus" class="hint" role="status"></p>
+    </div>
+  </dialog>
+
+  <footer><span>VideoFinder</span><span>Video search is provided by YouTube Data API.</span><a href="https://www.youtube.com/" target="_blank" rel="noopener">YouTube</a></footer>
+  <script src="app.js"></script>
+</body>
+</html>
