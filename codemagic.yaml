@@ -1,76 +1,18 @@
 workflows:
-  videofinder-ios:
-    name: VideoFinder iOS (unsigned IPA for Sideloadly)
+  ytkace-ipa:
+    name: YTKACE custom IPA (iOS 17+ base)
     max_build_duration: 120
     instance_type: mac_mini_m2
-
     environment:
-      node: 22
-      xcode: 26.2
-      cocoapods: default
-      vars:
-        BUNDLE_ID: com.videofinder.youtube
-        XCODE_WORKSPACE: ios/App/App.xcworkspace
-        XCODE_SCHEME: App
-
+      groups:
+        - ytkace_build
+      xcode: latest
     scripts:
-      - name: Prepare embedded Python and yt-dlp BEFORE packaging the local plugin
+      - name: Build YTKACE and inject into YouTube IPA
         script: |
-          set -e
-          npm run prepare:python
-
-      - name: Install Node dependencies
-        script: |
-          npm install
-
-      - name: Generate the native iOS project if it is not present
-        script: |
-          if [ ! -d "ios/App/App.xcodeproj" ]; then
-            npx cap add ios
-          fi
-
-      - name: Copy web app into the iOS project and sync plugins
-        script: |
-          npx cap sync ios
-
-      - name: Add Python runtime processing to the Xcode project
-        script: |
-          set -e
-          gem install xcodeproj --user-install >/dev/null 2>&1 || gem install xcodeproj >/dev/null 2>&1
-          npm run link:python
-
-      - name: Install CocoaPods dependencies
-        script: |
-          cd ios/App
-          pod install
-          cd "$CM_BUILD_DIR"
-
-      - name: Build unsigned iPhone app
-        script: |
-          set -e
-          xcodebuild \
-            -workspace "$XCODE_WORKSPACE" \
-            -scheme "$XCODE_SCHEME" \
-            -configuration Release \
-            -sdk iphoneos \
-            -destination 'generic/platform=iOS' \
-            -derivedDataPath "$CM_BUILD_DIR/build/ios" \
-            IPHONEOS_DEPLOYMENT_TARGET=15.0 \
-            CODE_SIGNING_ALLOWED=NO \
-            build
-
-      - name: Package unsigned IPA for Sideloadly
-        script: |
-          set -e
-          APP_PATH="$CM_BUILD_DIR/build/ios/Build/Products/Release-iphoneos/App.app"
-          test -d "$APP_PATH"
-          mkdir -p "$CM_BUILD_DIR/build/ipa/Payload"
-          rm -rf "$CM_BUILD_DIR/build/ipa/Payload/App.app"
-          cp -R "$APP_PATH" "$CM_BUILD_DIR/build/ipa/Payload/App.app"
-          cd "$CM_BUILD_DIR/build/ipa"
-          /usr/bin/zip -qry VideoFinder.ipa Payload
-
+          bash ./codemagic-build.sh
     artifacts:
-      - build/ipa/*.ipa
-      - build/ios/Build/Products/Release-iphoneos/*.app
+      - artifacts/*.ipa
+      - artifacts/*.deb
+      - artifacts/build-info.txt
       - /tmp/xcodebuild_logs/*.log
